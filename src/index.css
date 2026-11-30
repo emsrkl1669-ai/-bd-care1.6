@@ -136,6 +136,10 @@
     padding: 6mm 9mm !important;
   }
 
+  .a4-sheet.a4-sheet-official {
+    padding: 15mm !important;
+  }
+
   /* Landscape Roster Print Support (แบบ สค.04-R) */
   html:has(body.is-printing-landscape),
   body.is-printing-landscape {

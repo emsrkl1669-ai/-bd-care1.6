@@ -29,12 +29,14 @@ export interface RosterSummaryItem {
 interface PrintRosterModalProps<T> {
   title: string;
   subtitle: string;
+  categoryLabel?: string;
   documentCode?: string;
   items: T[];
   columns: RosterColumn<T>[];
   summaryItems?: RosterSummaryItem[];
   itemsPerPage?: number;
   orientation?: 'portrait' | 'landscape';
+  variant?: 'default' | 'official';
   indexColWidth?: string;
   onClose: () => void;
   preparedBy?: { name: string; position: string };
@@ -44,12 +46,14 @@ interface PrintRosterModalProps<T> {
 export function PrintRosterModal<T>({
   title,
   subtitle,
+  categoryLabel,
   documentCode = 'แบบรายงาน A4',
   items,
   columns,
   summaryItems,
   itemsPerPage = 10,
   orientation: initialOrientation = 'portrait',
+  variant = 'default',
   indexColWidth = '5%',
   onClose,
   preparedBy = {
@@ -61,6 +65,7 @@ export function PrintRosterModal<T>({
     position: 'ผู้จัดการมูลนิธิร่วมกุศลสมุทรปราการ',
   },
 }: PrintRosterModalProps<T>) {
+  const isOfficial = variant === 'official';
   const [orientation, setOrientation] = useState<'portrait' | 'landscape'>(initialOrientation);
   const [scale, setScale] = useState<number>(0.8);
   const [activeTab, setActiveTab] = useState<'all' | number>('all');
@@ -118,62 +123,135 @@ export function PrintRosterModal<T>({
     window.print();
   };
 
-  const renderSignatures = () => (
-    <div className="signature-block-keep mt-3 space-y-2.5">
-      {/* Summary Count Attached Directly at End of Table */}
-      <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-100 border border-slate-900 px-3 py-1.5 text-[10.5px] font-bold text-slate-900">
-        <span>สรุปรายงาน {documentCode}</span>
-        <span>จำนวนทั้งหมด {items.length} รายการ</span>
-      </div>
-
-      <div className="grid grid-cols-2 gap-8 text-center pt-1">
-        {/* Left: Officer Signature */}
-        <div className="space-y-1 p-2.5 bg-slate-50/80 rounded border border-slate-200">
-          <div className="text-[11px] font-bold text-slate-900">
-            ผู้จัดทำรายงาน / เจ้าหน้าที่รับผิดชอบ
+  const renderFooterBar = (printedAtDate: string, printedAtTime: string) => {
+    if (isOfficial) {
+      return (
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[10px] text-[#374151] border-t border-[#D1D5DB] pt-2">
+          <div>
+            มูลนิธิร่วมกุศลสมุทรปราการ (北欖天德善堂) • 57/1 ซอยท้ายบ้าน 17 (ซอยมูลนิธิ) ถนนท้ายบ้าน ต.ปากน้ำ อ.เมืองสมุทรปราการ จ.สมุทรปราการ 10270 โทร. 02 175 8668, 02 175 8789
           </div>
-          <div className="pt-7 border-b border-dotted border-slate-700 w-56 mx-auto"></div>
-          <div className="text-xs font-bold text-slate-900 mt-1">
-            ( {preparedBy.name} )
-          </div>
-          <div className="text-[10px] font-semibold text-slate-700">
-            {preparedBy.position}
-          </div>
-          <div className="text-[9.5px] text-slate-500">
-            วันที่ .......... เดือน .............................. พ.ศ. ................
+          <div className="whitespace-nowrap">
+            พิมพ์เมื่อ: {printedAtDate} เวลา {printedAtTime} น.
           </div>
         </div>
+      );
+    }
 
-        {/* Right: Foundation Manager Approval */}
-        <div className="space-y-1 p-2.5 bg-slate-50/80 rounded border border-slate-200">
-          <div className="text-[11px] font-bold text-slate-900">
-            ผู้ตรวจสอบและรับรองความถูกต้อง
-          </div>
-          <div className="pt-7 border-b border-dotted border-slate-700 w-56 mx-auto"></div>
-          <div className="text-xs font-bold text-slate-900 mt-1">
-            ( {approvedBy.name} )
-          </div>
-          <div className="text-[10px] font-semibold text-slate-700">
-            {approvedBy.position}
-          </div>
-          <div className="text-[9.5px] text-slate-500">
-            วันที่ .......... เดือน .............................. พ.ศ. ................
-          </div>
-        </div>
-      </div>
-
-      {/* Footer Watermark */}
+    return (
       <div className="flex flex-wrap items-center justify-between gap-x-2 text-[8.5px] text-slate-500 border-t border-slate-200 pt-1.5">
         <div>
           มูลนิธิร่วมกุศลสมุทรปราการ (北欖天德善堂) • 57/1 ซอยท้ายบ้าน 17 (ซอยมูลนิธิ) ถนนท้ายบ้าน ต.ปากน้ำ อ.เมืองสมุทรปราการ จ.สมุทรปราการ 10270 โทร.02 175 8668, 02 175 8789
         </div>
         <div>
-          พิมพ์เมื่อ: {formatThaiDate(new Date().toISOString().slice(0, 10))} เวลา{' '}
-          {new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.
+          พิมพ์เมื่อ: {printedAtDate} เวลา {printedAtTime} น.
         </div>
       </div>
-    </div>
-  );
+    );
+  };
+
+  const renderSignatures = () => {
+    const now = new Date();
+    const printedAtDate = formatThaiDate(now.toISOString().slice(0, 10));
+    const printedAtTime = now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+
+    if (isOfficial) {
+      return (
+        <div className="signature-block-keep mt-4 space-y-3">
+          {/* Centered Report Summary Bar */}
+          <div className="bg-[#F5F7FA] border border-[#D1D5DB] rounded-lg px-4 py-2 text-center text-[11px] font-bold text-[#0F2D52]">
+            สรุปรายงาน {documentCode} • จำนวนรายการทั้งหมด {items.length.toLocaleString()} รายการ
+          </div>
+
+          {/* 2 Equal Signature Columns */}
+          <div className="grid grid-cols-2 gap-5 text-center">
+            {/* Left: Preparer / Responsible Officer */}
+            <div className="space-y-1 p-3 bg-[#F5F7FA] rounded-lg border border-[#D1D5DB]">
+              <div className="text-[11px] font-bold text-[#0F2D52]">
+                ผู้จัดทำรายงาน / เจ้าหน้าที่รับผิดชอบ
+              </div>
+              <div className="pt-8 border-b border-dotted border-slate-600 w-52 mx-auto" />
+              <div className="text-[11.5px] font-bold text-slate-900 pt-1">
+                ( {preparedBy.name} )
+              </div>
+              <div className="text-[10px] font-semibold text-slate-700">
+                {preparedBy.position}
+              </div>
+              <div className="text-[10px] text-slate-600">
+                วันที่ .......... เดือน .............................. พ.ศ. ................
+              </div>
+            </div>
+
+            {/* Right: Reviewer & Approver */}
+            <div className="space-y-1 p-3 bg-[#F5F7FA] rounded-lg border border-[#D1D5DB]">
+              <div className="text-[11px] font-bold text-[#0F2D52]">
+                ผู้ตรวจสอบและรับรองความถูกต้อง
+              </div>
+              <div className="pt-8 border-b border-dotted border-slate-600 w-52 mx-auto" />
+              <div className="text-[11.5px] font-bold text-slate-900 pt-1">
+                ( {approvedBy.name} )
+              </div>
+              <div className="text-[10px] font-semibold text-slate-700">
+                {approvedBy.position}
+              </div>
+              <div className="text-[10px] text-slate-600">
+                วันที่ .......... เดือน .............................. พ.ศ. ................
+              </div>
+            </div>
+          </div>
+
+          {renderFooterBar(printedAtDate, printedAtTime)}
+        </div>
+      );
+    }
+
+    return (
+      <div className="signature-block-keep mt-3 space-y-2.5">
+        {/* Summary Count Attached Directly at End of Table */}
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-100 border border-slate-900 px-3 py-1.5 text-[10.5px] font-bold text-slate-900">
+          <span>สรุปรายงาน {documentCode}</span>
+          <span>จำนวนทั้งหมด {items.length} รายการ</span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-8 text-center pt-1">
+          {/* Left: Officer Signature */}
+          <div className="space-y-1 p-2.5 bg-slate-50/80 rounded border border-slate-200">
+            <div className="text-[11px] font-bold text-slate-900">
+              ผู้จัดทำรายงาน / เจ้าหน้าที่รับผิดชอบ
+            </div>
+            <div className="pt-7 border-b border-dotted border-slate-700 w-56 mx-auto"></div>
+            <div className="text-xs font-bold text-slate-900 mt-1">
+              ( {preparedBy.name} )
+            </div>
+            <div className="text-[10px] font-semibold text-slate-700">
+              {preparedBy.position}
+            </div>
+            <div className="text-[9.5px] text-slate-500">
+              วันที่ .......... เดือน .............................. พ.ศ. ................
+            </div>
+          </div>
+
+          {/* Right: Foundation Manager Approval */}
+          <div className="space-y-1 p-2.5 bg-slate-50/80 rounded border border-slate-200">
+            <div className="text-[11px] font-bold text-slate-900">
+              ผู้ตรวจสอบและรับรองความถูกต้อง
+            </div>
+            <div className="pt-7 border-b border-dotted border-slate-700 w-56 mx-auto"></div>
+            <div className="text-xs font-bold text-slate-900 mt-1">
+              ( {approvedBy.name} )
+            </div>
+            <div className="text-[10px] font-semibold text-slate-700">
+              {approvedBy.position}
+            </div>
+            <div className="text-[9.5px] text-slate-500">
+              วันที่ .......... เดือน .............................. พ.ศ. ................
+            </div>
+          </div>
+        </div>
+
+        {renderFooterBar(printedAtDate, printedAtTime)}
+      </div>
+    );
+  };
 
   return createPortal(
     <div
@@ -349,81 +427,147 @@ export function PrintRosterModal<T>({
               className={`a4-sheet ${
                 isLandscape
                   ? 'a4-sheet-landscape p-[12.7mm] print:p-0'
+                  : isOfficial
+                  ? 'a4-sheet-official flex flex-col justify-between p-[15mm]'
                   : 'a4-sheet-compact flex flex-col justify-between py-[10mm] px-[12mm]'
-              } bg-white text-slate-900 shadow-2xl relative border border-slate-300 font-['Sarabun',sans-serif] ${
+              } bg-white text-slate-900 shadow-2xl relative border border-[#D1D5DB] font-['Sarabun',sans-serif] ${
                 isHiddenOnScreen ? 'hidden print:flex' : isLandscape ? 'block' : 'flex'
               } ${isLastPage ? 'last-sheet' : ''}`}
             >
               {/* Top Section */}
-              <div className="space-y-2.5">
+              <div className={isOfficial ? 'space-y-3' : 'space-y-2.5'}>
                 {/* Official Foundation Header */}
-                <div className="flex items-start justify-between border-b-2 border-slate-900 pb-2">
-                  <div className="flex items-center gap-3">
-                    <img
-                      src="/assets/aistudio/382492-Photoroom_4c9e02f3.png"
-                      alt="ตรามูลนิธิร่วมกุศลสมุทรปราการ"
-                      className="w-12 h-12 object-contain shrink-0"
-                    />
-                    <div>
-                      <div className="text-base font-bold text-slate-900 tracking-tight leading-tight">
-                        มูลนิธิร่วมกุศลสมุทรปราการ (北欖天德善堂)
-                      </div>
-                      <div className="text-xs font-bold text-blue-900 mt-0.5">
-                        {title}
-                      </div>
-                      <div className="text-[11px] text-slate-600 mt-0.5">
-                        {subtitle}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="text-right shrink-0">
-                    <div className="inline-block border border-slate-900 rounded px-2.5 py-0.5 text-[10px] font-bold text-slate-900 bg-slate-50">
-                      {documentCode}
-                    </div>
-                    {!isLandscape && (
-                      <div className="text-[10px] text-slate-600 font-mono mt-1">
-                        หน้า {pageIdx + 1} จาก {totalPages}
-                      </div>
-                    )}
-                    <div className="text-[10px] text-slate-600 mt-1">
-                      วันที่ออกรายงาน: {formatThaiDate(new Date().toISOString().slice(0, 10))}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Integrated Summary Strip ONLY below Page 1 Header */}
-                {pageIdx === 0 && summaryItems && summaryItems.length > 0 && (
-                  <div
-                    className={`grid ${
-                      summaryItems.length <= 5
-                        ? 'grid-cols-2 sm:grid-cols-5'
-                        : 'grid-cols-3 sm:grid-cols-6'
-                    } gap-2 text-center text-[10.5px] border border-blue-200 bg-blue-50/60 p-2 rounded-lg`}
-                  >
-                    {summaryItems.map((s, idx) => (
-                      <div
-                        key={idx}
-                        className={
-                          idx < summaryItems.length - 1 ? 'border-r border-blue-200/80 pr-1.5' : ''
-                        }
-                      >
-                        <div className="text-slate-600 text-[9.5px] leading-tight">{s.label}</div>
-                        <div className="font-bold text-xs sm:text-sm text-slate-900 mt-0.5 whitespace-nowrap">
-                          {s.value}
+                {isOfficial ? (
+                  <div className="flex items-start justify-between gap-4 border-b-2 border-[#0F2D52] pb-2.5">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <img
+                        src="/assets/aistudio/382492-Photoroom_4c9e02f3.png"
+                        alt="ตรามูลนิธิร่วมกุศลสมุทรปราการ"
+                        className="w-14 h-14 object-contain shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <div className="text-[18px] font-bold text-[#0F2D52] tracking-tight leading-snug">
+                          มูลนิธิร่วมกุศลสมุทรปราการ (北欖天德善堂)
                         </div>
-                        {s.sublabel && <div className="text-[8.5px] text-slate-500">{s.sublabel}</div>}
+                        <div className="text-[13px] font-bold text-slate-900 mt-0.5 leading-snug">
+                          {title}
+                        </div>
+                        <div className="text-[11px] font-medium text-slate-600 mt-0.5">
+                          {categoryLabel || subtitle}
+                        </div>
                       </div>
-                    ))}
+                    </div>
+
+                    <div className="text-right shrink-0 space-y-1">
+                      <div className="inline-block bg-[#0F2D52] text-white rounded px-2.5 py-0.5 text-[10.5px] font-bold tracking-wide">
+                        {documentCode}
+                      </div>
+                      {!isLandscape && (
+                        <div className="text-[10.5px] font-semibold text-[#0F2D52] font-mono">
+                          หน้า {pageIdx + 1} จาก {totalPages}
+                        </div>
+                      )}
+                      <div className="text-[10px] text-slate-600">
+                        วันที่ออกรายงาน: {formatThaiDate(new Date().toISOString().slice(0, 10))}
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-start justify-between border-b-2 border-slate-900 pb-2">
+                    <div className="flex items-center gap-3">
+                      <img
+                        src="/assets/aistudio/382492-Photoroom_4c9e02f3.png"
+                        alt="ตรามูลนิธิร่วมกุศลสมุทรปราการ"
+                        className="w-12 h-12 object-contain shrink-0"
+                      />
+                      <div>
+                        <div className="text-base font-bold text-slate-900 tracking-tight leading-tight">
+                          มูลนิธิร่วมกุศลสมุทรปราการ (北欖天德善堂)
+                        </div>
+                        <div className="text-xs font-bold text-blue-900 mt-0.5">
+                          {title}
+                        </div>
+                        <div className="text-[11px] text-slate-600 mt-0.5">
+                          {subtitle}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="text-right shrink-0">
+                      <div className="inline-block border border-slate-900 rounded px-2.5 py-0.5 text-[10px] font-bold text-slate-900 bg-slate-50">
+                        {documentCode}
+                      </div>
+                      {!isLandscape && (
+                        <div className="text-[10px] text-slate-600 font-mono mt-1">
+                          หน้า {pageIdx + 1} จาก {totalPages}
+                        </div>
+                      )}
+                      <div className="text-[10px] text-slate-600 mt-1">
+                        วันที่ออกรายงาน: {formatThaiDate(new Date().toISOString().slice(0, 10))}
+                      </div>
+                    </div>
                   </div>
                 )}
 
+                {/* Integrated Summary Strip ONLY below Page 1 Header */}
+                {pageIdx === 0 && summaryItems && summaryItems.length > 0 && (
+                  isOfficial ? (
+                    <div
+                      className={`grid ${
+                        summaryItems.length <= 5 ? 'grid-cols-5' : 'grid-cols-6'
+                      } gap-2 text-center`}
+                    >
+                      {summaryItems.map((s, idx) => (
+                        <div
+                          key={idx}
+                          className="bg-[#F5F7FA] border border-[#D1D5DB] rounded-lg px-2 py-2 flex flex-col justify-center"
+                        >
+                          <div className="text-[10px] font-semibold text-slate-600 leading-tight">
+                            {s.label}
+                          </div>
+                          <div className="font-bold text-[12px] text-[#0F2D52] mt-0.5 leading-snug">
+                            {s.value}
+                          </div>
+                          {s.sublabel && (
+                            <div className="text-[9px] text-slate-500 mt-0.5">{s.sublabel}</div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div
+                      className={`grid ${
+                        summaryItems.length <= 5
+                          ? 'grid-cols-2 sm:grid-cols-5'
+                          : 'grid-cols-3 sm:grid-cols-6'
+                      } gap-2 text-center text-[10.5px] border border-blue-200 bg-blue-50/60 p-2 rounded-lg`}
+                    >
+                      {summaryItems.map((s, idx) => (
+                        <div
+                          key={idx}
+                          className={
+                            idx < summaryItems.length - 1 ? 'border-r border-blue-200/80 pr-1.5' : ''
+                          }
+                        >
+                          <div className="text-slate-600 text-[9.5px] leading-tight">{s.label}</div>
+                          <div className="font-bold text-xs sm:text-sm text-slate-900 mt-0.5 whitespace-nowrap">
+                            {s.value}
+                          </div>
+                          {s.sublabel && <div className="text-[8.5px] text-slate-500">{s.sublabel}</div>}
+                        </div>
+                      ))}
+                    </div>
+                  )
+                )}
+
                 {/* Data Table (NO overflow-hidden so multi-page print rows never merge/clip) */}
-                <div className="border border-slate-900 print:border-0">
+                <div className={isOfficial ? 'rounded-md overflow-visible' : 'border border-slate-900 print:border-0'}>
                   <table
-                    className={`w-full text-left border-collapse border border-slate-900 ${
-                      hasExplicitColWidths || isLandscape ? 'table-fixed' : ''
-                    } text-[10px] leading-[1.3]`}
+                    className={`w-full text-left border-collapse ${
+                      isOfficial ? 'border border-[#D1D5DB]' : 'border border-slate-900'
+                    } ${hasExplicitColWidths || isLandscape ? 'table-fixed' : ''} ${
+                      isOfficial ? 'text-[10.5px] leading-[1.35]' : 'text-[10px] leading-[1.3]'
+                    }`}
                   >
                     {(hasExplicitColWidths || isLandscape) && (
                       <colgroup>
@@ -434,16 +578,30 @@ export function PrintRosterModal<T>({
                       </colgroup>
                     )}
                     <thead>
-                      <tr className="bg-slate-900 text-white font-bold text-center border-b border-slate-900">
-                        <th className="py-1.5 px-1 border border-slate-700 whitespace-nowrap">
+                      <tr
+                        className={
+                          isOfficial
+                            ? 'bg-[#0F2D52] text-white font-bold border-b border-[#0F2D52]'
+                            : 'bg-slate-900 text-white font-bold text-center border-b border-slate-900'
+                        }
+                      >
+                        <th
+                          className={
+                            isOfficial
+                              ? 'py-2 px-1.5 border border-[#0F2D52] text-center align-middle whitespace-nowrap'
+                              : 'py-1.5 px-1 border border-slate-700 whitespace-nowrap'
+                          }
+                        >
                           ลำดับ
                         </th>
                         {columns.map((col, cIdx) => (
                           <th
                             key={cIdx}
-                            className={`py-1.5 px-1.5 border border-slate-700 ${col.width || ''} ${
-                              col.noWrap ? 'whitespace-nowrap' : ''
-                            } ${
+                            className={`${
+                              isOfficial
+                                ? 'py-2 px-1.5 border border-[#0F2D52] align-middle'
+                                : 'py-1.5 px-1.5 border border-slate-700'
+                            } ${col.width || ''} ${col.noWrap ? 'whitespace-nowrap' : ''} ${
                               col.align === 'center'
                                 ? 'text-center'
                                 : col.align === 'right'
@@ -461,7 +619,11 @@ export function PrintRosterModal<T>({
                         <tr>
                           <td
                             colSpan={columns.length + 1}
-                            className="p-6 text-center text-slate-400 italic border border-slate-300"
+                            className={
+                              isOfficial
+                                ? 'p-6 text-center text-slate-400 italic border border-[#D1D5DB]'
+                                : 'p-6 text-center text-slate-400 italic border border-slate-300'
+                            }
                           >
                             ไม่มีข้อมูลรายการที่ตรงกับเงื่อนไข
                           </td>
@@ -474,17 +636,30 @@ export function PrintRosterModal<T>({
                           return (
                             <tr
                               key={rowIdx}
-                              className="align-middle odd:bg-white even:bg-slate-50/40 hover:bg-blue-50/30"
+                              style={isOfficial ? { height: '40px' } : undefined}
+                              className={
+                                isOfficial
+                                  ? 'align-middle odd:bg-white even:bg-[#F5F7FA]/80'
+                                  : 'align-middle odd:bg-white even:bg-slate-50/40 hover:bg-blue-50/30'
+                              }
                             >
-                              <td className="py-1.5 px-1 text-center font-bold text-slate-800 border border-slate-300 whitespace-nowrap">
+                              <td
+                                className={
+                                  isOfficial
+                                    ? 'py-1.5 px-1 text-center align-middle font-bold text-slate-800 border border-[#D1D5DB] whitespace-nowrap'
+                                    : 'py-1.5 px-1 text-center font-bold text-slate-800 border border-slate-300 whitespace-nowrap'
+                                }
+                              >
                                 {globalIdx}
                               </td>
                               {columns.map((col, cIdx) => (
                                 <td
                                   key={cIdx}
-                                  className={`py-1.5 px-1.5 border border-slate-300 ${
-                                    col.noWrap ? 'whitespace-nowrap' : ''
-                                  } ${
+                                  className={`${
+                                    isOfficial
+                                      ? 'py-1.5 px-1.5 align-middle border border-[#D1D5DB]'
+                                      : 'py-1.5 px-1.5 border border-slate-300'
+                                  } ${col.noWrap ? 'whitespace-nowrap' : ''} ${
                                     col.align === 'center'
                                       ? 'text-center'
                                       : col.align === 'right'
@@ -508,20 +683,19 @@ export function PrintRosterModal<T>({
               {isLastPage ? (
                 renderSignatures()
               ) : (
-                <div className="mt-auto pt-2 border-t-2 border-slate-900 space-y-1.5 signature-block-keep">
-                  <div className="flex items-center justify-between text-[10px] text-slate-500 px-1">
-                    <span>(ดูสรุปและลงนามในหน้าสุดท้าย - หน้า {totalPages})</span>
+                <div
+                  className={`mt-auto pt-2 ${
+                    isOfficial ? 'border-t-2 border-[#0F2D52]' : 'border-t-2 border-slate-900'
+                  } space-y-1.5 signature-block-keep`}
+                >
+                  <div className="flex items-center justify-between text-[10px] text-[#374151] px-1">
+                    <span>(ดูสรุปรายงานและลงนามรับรองในหน้าสุดท้าย - หน้า {totalPages})</span>
                     <span>รายงานทางการ มูลนิธิร่วมกุศลสมุทรปราการ</span>
                   </div>
-                  <div className="flex flex-wrap items-center justify-between gap-x-2 text-[8.5px] text-slate-500 border-t border-slate-200 pt-1">
-                    <div>
-                      มูลนิธิร่วมกุศลสมุทรปราการ (北欖天德善堂) • 57/1 ซอยท้ายบ้าน 17 (ซอยมูลนิธิ) ถนนท้ายบ้าน ต.ปากน้ำ อ.เมืองสมุทรปราการ จ.สมุทรปราการ 10270 โทร.02 175 8668, 02 175 8789
-                    </div>
-                    <div>
-                      พิมพ์เมื่อ: {formatThaiDate(new Date().toISOString().slice(0, 10))} เวลา{' '}
-                      {new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.
-                    </div>
-                  </div>
+                  {renderFooterBar(
+                    formatThaiDate(new Date().toISOString().slice(0, 10)),
+                    new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })
+                  )}
                 </div>
               )}
             </div>
