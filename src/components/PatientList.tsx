@@ -20,6 +20,8 @@ import {
   Upload,
   Download,
   FileSpreadsheet,
+  FileText,
+  Loader2,
   Trash2,
 } from 'lucide-react';
 import {
@@ -46,6 +48,7 @@ import { PrintRosterModal } from './PrintRosterModal';
 import { useUiFeedback } from './UiFeedback';
 import { parseBackupOrExcelFile } from '../utils/csvPatientImport';
 import { exportBackupJson, exportPatientsToExcel } from '../utils/storage';
+import { exportPatientToWord } from '../utils/wordExport';
 
 function formatRosterCode(code: string): string {
   return (code || '')
@@ -108,6 +111,7 @@ export const PatientList: React.FC<PatientListProps> = ({
   const [printingFormPatient, setPrintingFormPatient] = useState<PatientRecord | null>(null);
   const [printingLabelPatient, setPrintingLabelPatient] = useState<PatientRecord | null>(null);
   const [isPrintingRoster, setIsPrintingRoster] = useState(false);
+  const [downloadingWordId, setDownloadingWordId] = useState<string | null>(null);
 
   // Archive modal
   const [archiveTarget, setArchiveTarget] = useState<PatientRecord | null>(null);
@@ -192,6 +196,24 @@ export const PatientList: React.FC<PatientListProps> = ({
     });
     if (ok) {
       onDeletePatient(patient.id);
+    }
+  };
+
+  const handleDownloadPatientWord = async (patient: PatientRecord) => {
+    if (downloadingWordId) return;
+    setDownloadingWordId(patient.id);
+    try {
+      const res = await exportPatientToWord(patient);
+      if (res.ok) {
+        showToast(
+          `ดาวน์โหลดไฟล์ Word (.docx) ของ ${patient.title || ''}${patient.fullName} ครบ 3 หน้าเรียบร้อยแล้ว`,
+          'success'
+        );
+      } else {
+        showToast(res.error || 'ไม่สามารถสร้างไฟล์ Word ได้', 'error');
+      }
+    } finally {
+      setDownloadingWordId(null);
     }
   };
 
@@ -517,6 +539,19 @@ export const PatientList: React.FC<PatientListProps> = ({
                           </button>
                           <button
                             type="button"
+                            onClick={() => handleDownloadPatientWord(patient)}
+                            disabled={downloadingWordId === patient.id}
+                            className="p-1.5 text-sky-700 hover:bg-sky-100 rounded-md transition cursor-pointer disabled:opacity-50"
+                            title="ดาวน์โหลดประวัติผู้ป่วยเป็นไฟล์ Word (.docx) ครบ 3 หน้า"
+                          >
+                            {downloadingWordId === patient.id ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <FileText className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => setPrintingFormPatient(patient)}
                             className="p-1.5 text-indigo-700 hover:bg-indigo-100 rounded-md transition cursor-pointer"
                             title="พิมพ์ สค.04 (3 หน้า A4)"
@@ -686,6 +721,19 @@ export const PatientList: React.FC<PatientListProps> = ({
                         title="พิมพ์ป้าย QR Code"
                       >
                         <QrCode className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadPatientWord(patient)}
+                        disabled={downloadingWordId === patient.id}
+                        className="p-1.5 text-sky-700 hover:bg-sky-100 rounded-md cursor-pointer disabled:opacity-50"
+                        title="ดาวน์โหลดประวัติผู้ป่วยเป็นไฟล์ Word (.docx)"
+                      >
+                        {downloadingWordId === patient.id ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <FileText className="w-3.5 h-3.5" />
+                        )}
                       </button>
                       <button
                         type="button"

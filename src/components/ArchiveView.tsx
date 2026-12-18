@@ -9,7 +9,8 @@ import {
   UserCheck, 
   MapPin, 
   Phone, 
-  FileText 
+  FileText,
+  Loader2,
 } from 'lucide-react';
 import { PatientRecord, PatientStatus, AdminUser } from '../types';
 import {
@@ -21,6 +22,7 @@ import {
 import { PrintFormSK04 } from './PrintFormSK04';
 import { PrintRosterModal } from './PrintRosterModal';
 import { useUiFeedback } from './UiFeedback';
+import { exportPatientToWord } from '../utils/wordExport';
 
 interface ArchiveViewProps {
   patients: PatientRecord[];
@@ -33,11 +35,12 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
   onRestorePatient,
   currentAdmin,
 }) => {
-  const { confirmDialog } = useUiFeedback();
+  const { confirmDialog, showToast } = useUiFeedback();
   const [searchTerm, setSearchTerm] = useState('');
   const [filterType, setFilterType] = useState<'all' | 'deceased' | 'moved' | 'rejected'>('all');
   const [printingPatient, setPrintingPatient] = useState<PatientRecord | null>(null);
   const [isPrintingRoster, setIsPrintingRoster] = useState(false);
+  const [downloadingWordId, setDownloadingWordId] = useState<string | null>(null);
 
   // Filter archived patients
   const archivedPatients = patients.filter((p) =>
@@ -189,7 +192,38 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
               </div>
 
               {/* Action Controls */}
-              <div className="flex items-center gap-2 shrink-0 self-end md:self-center">
+              <div className="flex flex-wrap items-center gap-2 shrink-0 self-end md:self-center">
+                <button
+                  type="button"
+                  disabled={downloadingWordId === patient.id}
+                  onClick={async () => {
+                    if (downloadingWordId) return;
+                    setDownloadingWordId(patient.id);
+                    try {
+                      const res = await exportPatientToWord(patient);
+                      if (res.ok) {
+                        showToast(
+                          `ดาวน์โหลดไฟล์ Word (.docx) ของ ${patient.title || ''}${patient.fullName} เรียบร้อยแล้ว`,
+                          'success'
+                        );
+                      } else {
+                        showToast(res.error || 'ไม่สามารถสร้างไฟล์ Word ได้', 'error');
+                      }
+                    } finally {
+                      setDownloadingWordId(null);
+                    }
+                  }}
+                  className="flex items-center gap-1.5 px-3 py-2 bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 rounded-xl text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+                  title="ดาวน์โหลดประวัติผู้ป่วยเป็นไฟล์ Word (.docx) ครบ 3 หน้า"
+                >
+                  {downloadingWordId === patient.id ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <FileText className="w-3.5 h-3.5" />
+                  )}
+                  โหลด Word
+                </button>
+
                 <button
                   type="button"
                   onClick={() => setPrintingPatient(patient)}

@@ -21,6 +21,7 @@ import {
 import { PatientRecord } from '../types';
 import { formatThaiDate, formatCurrency, formatNationalId, formatPhone } from '../utils/idCard';
 import { exportA4ContainerToPdf } from '../utils/pdf';
+import { exportPatientToWord } from '../utils/wordExport';
 import { useUiFeedback } from './UiFeedback';
 
 interface PrintFormSK04Props {
@@ -35,6 +36,7 @@ export const PrintFormSK04: React.FC<PrintFormSK04Props> = ({ patient, onClose }
   // Scale factor for on-screen viewport fit
   const [scale, setScale] = useState<number>(0.75);
   const [isExportingPdf, setIsExportingPdf] = useState<boolean>(false);
+  const [isExportingWord, setIsExportingWord] = useState<boolean>(false);
   const a4ContainerRef = useRef<HTMLDivElement>(null);
   const { showToast } = useUiFeedback();
 
@@ -93,6 +95,21 @@ export const PrintFormSK04: React.FC<PrintFormSK04Props> = ({ patient, onClose }
     }
   };
 
+  const handleDownloadWord = async () => {
+    if (isExportingWord) return;
+    setIsExportingWord(true);
+    try {
+      const result = await exportPatientToWord(patient);
+      if (result.ok) {
+        showToast('ดาวน์โหลดไฟล์ Word (.docx) ประวัติผู้ป่วยครบ 3 หน้าเรียบร้อยแล้ว', 'success');
+      } else {
+        showToast(result.error || 'ไม่สามารถสร้างไฟล์ Word ได้', 'error');
+      }
+    } finally {
+      setIsExportingWord(false);
+    }
+  };
+
   const netIncome = patient.netIncome;
 
   // Watermark for deceased ('ตาย'), moved ('ย้ายที่อยู่'), rejected ('ไม่ผ่านโครงการ')
@@ -135,8 +152,18 @@ export const PrintFormSK04: React.FC<PrintFormSK04Props> = ({ patient, onClose }
             </div>
           </div>
 
-          {/* Action Buttons: Download Verified PDF, Print All 3 Pages & Close */}
+          {/* Action Buttons: Download Verified PDF, Word (.docx), Print All 3 Pages & Close */}
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleDownloadWord}
+              disabled={isExportingWord}
+              className="flex items-center gap-1.5 px-3.5 py-2 bg-sky-600 hover:bg-sky-700 disabled:opacity-60 text-white rounded-lg text-xs sm:text-sm font-bold shadow-md transition cursor-pointer"
+              title="ดาวน์โหลดประวัติผู้ป่วยรายบุคคลเป็นไฟล์ Word (.docx) คงหน้าเอกสาร 3 หน้าอัตโนมัติ"
+            >
+              {isExportingWord ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
+              <span>{isExportingWord ? 'กำลังสร้าง Word...' : 'ดาวน์โหลด Word (.docx)'}</span>
+            </button>
             <button
               type="button"
               onClick={handleDownloadPdf}
