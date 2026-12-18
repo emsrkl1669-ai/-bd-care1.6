@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { 
   Printer, 
@@ -12,10 +12,14 @@ import {
   ZoomOut, 
   Minimize2,
   FileText,
-  ShieldCheck
+  ShieldCheck,
+  Download,
+  Loader2
 } from 'lucide-react';
 import { PatientRecord } from '../types';
 import { formatPhone, formatThaiDate } from '../utils/idCard';
+import { exportA4ContainerToPdf } from '../utils/pdf';
+import { useUiFeedback } from './UiFeedback';
 
 interface PrintHouseQrLabelProps {
   patient: PatientRecord;
@@ -24,6 +28,9 @@ interface PrintHouseQrLabelProps {
 
 export const PrintHouseQrLabel: React.FC<PrintHouseQrLabelProps> = ({ patient, onClose }) => {
   const [scale, setScale] = useState<number>(0.8);
+  const [isExportingPdf, setIsExportingPdf] = useState<boolean>(false);
+  const a4ContainerRef = useRef<HTMLDivElement>(null);
+  const { showToast } = useUiFeedback();
 
   useEffect(() => {
     document.body.classList.add('is-printing-sk04');
@@ -56,6 +63,26 @@ export const PrintHouseQrLabel: React.FC<PrintHouseQrLabelProps> = ({ patient, o
 
   const handlePrint = () => {
     window.print();
+  };
+
+  const handleDownloadPdf = async () => {
+    if (isExportingPdf) return;
+    setIsExportingPdf(true);
+    try {
+      const result = await exportA4ContainerToPdf({
+        containerElement: a4ContainerRef.current,
+        fileName: `SK04_QR_${patient.code || 'label'}_${patient.fullName || ''}.pdf`,
+        documentTitle: `ป้ายพิกัด QR - ${patient.code} ${patient.fullName}`,
+        orientation: 'portrait',
+      });
+      if (result.ok) {
+        showToast('ดาวน์โหลดไฟล์ PDF มาตรฐานเรียบร้อยแล้ว', 'success');
+      } else {
+        showToast(result.error || 'ไม่สามารถสร้างไฟล์ PDF ได้', 'error');
+      }
+    } finally {
+      setIsExportingPdf(false);
+    }
   };
 
   return createPortal(
@@ -118,6 +145,16 @@ export const PrintHouseQrLabel: React.FC<PrintHouseQrLabelProps> = ({ patient, o
             </div>
 
             <button
+              type="button"
+              onClick={handleDownloadPdf}
+              disabled={isExportingPdf}
+              className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white rounded-xl text-xs sm:text-sm font-bold shadow-md transition cursor-pointer"
+              title="บันทึกเป็นไฟล์ .pdf มาตรฐานสากล เปิดได้กับทุกโปรแกรม"
+            >
+              {isExportingPdf ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+              <span>{isExportingPdf ? 'กำลังสร้าง PDF...' : 'ดาวน์โหลด PDF (.pdf)'}</span>
+            </button>
+            <button
               onClick={handlePrint}
               className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs sm:text-sm font-bold shadow-md transition cursor-pointer"
             >
@@ -137,6 +174,7 @@ export const PrintHouseQrLabel: React.FC<PrintHouseQrLabelProps> = ({ patient, o
       {/* A4 Container */}
       <div className="w-full overflow-x-auto flex print:block print:overflow-visible">
         <div
+          ref={a4ContainerRef}
           className="w-fit mx-auto flex flex-col items-center a4-container transition-all duration-150 origin-top pb-10"
           style={{
             transform: `scale(${scale})`,

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { 
   Printer, 
@@ -12,10 +12,14 @@ import {
   MapPin,
   Calendar,
   CheckCircle2,
-  Package
+  Package,
+  Download,
+  Loader2
 } from 'lucide-react';
 import { PatientRecord, AdminUser, DiaperSize } from '../types';
 import { formatCurrency, formatPhone, formatThaiDate } from '../utils/idCard';
+import { exportA4ContainerToPdf } from '../utils/pdf';
+import { useUiFeedback } from './UiFeedback';
 
 interface PrintDeliveryPlanModalProps {
   patients: PatientRecord[];
@@ -38,6 +42,9 @@ export const PrintDeliveryPlanModal: React.FC<PrintDeliveryPlanModalProps> = ({
 }) => {
   const [scale, setScale] = useState<number>(0.75);
   const [activeTab, setActiveTab] = useState<'all' | number>('all');
+  const [isExportingPdf, setIsExportingPdf] = useState<boolean>(false);
+  const a4ContainerRef = useRef<HTMLDivElement>(null);
+  const { showToast } = useUiFeedback();
 
   // Mark body for print stylesheet
   useEffect(() => {
@@ -211,6 +218,26 @@ export const PrintDeliveryPlanModal: React.FC<PrintDeliveryPlanModalProps> = ({
     window.print();
   };
 
+  const handleDownloadPdf = async () => {
+    if (isExportingPdf) return;
+    setIsExportingPdf(true);
+    try {
+      const result = await exportA4ContainerToPdf({
+        containerElement: a4ContainerRef.current,
+        fileName: `DeliveryPlan_${selectedDistrict === 'all' ? 'AllDistricts' : selectedDistrict}_${currentMonth}.pdf`,
+        documentTitle: `แผนการส่งมอบสิ่งของสงเคราะห์_${currentMonth}`,
+        orientation: 'portrait',
+      });
+      if (result.ok) {
+        showToast(`ดาวน์โหลดไฟล์ PDF มาตรฐาน (${result.pageCount || totalPages} หน้า) เรียบร้อยแล้ว`, 'success');
+      } else {
+        showToast(result.error || 'ไม่สามารถสร้างไฟล์ PDF ได้', 'error');
+      }
+    } finally {
+      setIsExportingPdf(false);
+    }
+  };
+
   const districtLabel = selectedDistrict === 'all' 
     ? 'ทุกอำเภอ ในจังหวัดสมุทรปราการ' 
     : `อำเภอ${selectedDistrict} จังหวัดสมุทรปราการ`;
@@ -275,6 +302,18 @@ export const PrintDeliveryPlanModal: React.FC<PrintDeliveryPlanModalProps> = ({
               </button>
             </div>
 
+            {/* Download Verified PDF Button */}
+            <button
+              type="button"
+              onClick={handleDownloadPdf}
+              disabled={isExportingPdf}
+              className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white rounded-xl text-xs sm:text-sm font-bold transition shadow-md cursor-pointer"
+              title="บันทึกเป็นไฟล์ .pdf มาตรฐานสากล เปิดได้กับทุกโปรแกรม"
+            >
+              {isExportingPdf ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+              <span>{isExportingPdf ? 'กำลังสร้าง PDF...' : 'ดาวน์โหลด PDF (.pdf)'}</span>
+            </button>
+
             {/* Print Button */}
             <button
               onClick={handlePrint}
@@ -328,6 +367,7 @@ export const PrintDeliveryPlanModal: React.FC<PrintDeliveryPlanModalProps> = ({
       {/* Printable A4 Container */}
       <div className="w-full overflow-x-auto flex print:block print:overflow-visible">
         <div
+          ref={a4ContainerRef}
           className="a4-container w-fit mx-auto transition-transform duration-150 origin-top flex flex-col items-center gap-6 pb-10"
           style={{
             transform: `scale(${scale})`,

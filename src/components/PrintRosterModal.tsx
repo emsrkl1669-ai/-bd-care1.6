@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Printer,
@@ -8,8 +8,12 @@ import {
   ZoomOut,
   Minimize2,
   FileText,
+  Download,
+  Loader2,
 } from 'lucide-react';
 import { formatThaiDate } from '../utils/idCard';
+import { exportA4ContainerToPdf } from '../utils/pdf';
+import { useUiFeedback } from './UiFeedback';
 
 export interface RosterColumn<T> {
   header: string;
@@ -69,6 +73,9 @@ export function PrintRosterModal<T>({
   const [orientation, setOrientation] = useState<'portrait' | 'landscape'>(initialOrientation);
   const [scale, setScale] = useState<number>(0.8);
   const [activeTab, setActiveTab] = useState<'all' | number>('all');
+  const [isExportingPdf, setIsExportingPdf] = useState<boolean>(false);
+  const a4ContainerRef = useRef<HTMLDivElement>(null);
+  const { showToast } = useUiFeedback();
 
   const isLandscape = orientation === 'landscape';
 
@@ -121,6 +128,26 @@ export function PrintRosterModal<T>({
 
   const handlePrint = () => {
     window.print();
+  };
+
+  const handleDownloadPdf = async () => {
+    if (isExportingPdf) return;
+    setIsExportingPdf(true);
+    try {
+      const result = await exportA4ContainerToPdf({
+        containerElement: a4ContainerRef.current,
+        fileName: `${documentCode || 'report'}_${new Date().toISOString().slice(0, 10)}.pdf`,
+        documentTitle: title,
+        orientation,
+      });
+      if (result.ok) {
+        showToast(`ดาวน์โหลดไฟล์ PDF มาตรฐาน (${result.pageCount || totalPages} หน้า) เรียบร้อยแล้ว`, 'success');
+      } else {
+        showToast(result.error || 'ไม่สามารถสร้างไฟล์ PDF ได้', 'error');
+      }
+    } finally {
+      setIsExportingPdf(false);
+    }
   };
 
   const renderFooterBar = (printedAtDate: string, printedAtTime: string) => {
@@ -345,6 +372,18 @@ export function PrintRosterModal<T>({
               </button>
             </div>
 
+            {/* Download Verified PDF Button */}
+            <button
+              type="button"
+              onClick={handleDownloadPdf}
+              disabled={isExportingPdf}
+              className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white rounded-xl text-xs sm:text-sm font-bold shadow-md transition cursor-pointer"
+              title="บันทึกเป็นไฟล์ .pdf มาตรฐานสากล เปิดได้กับทุกโปรแกรม"
+            >
+              {isExportingPdf ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+              <span>{isExportingPdf ? 'กำลังสร้าง PDF...' : 'ดาวน์โหลด PDF (.pdf)'}</span>
+            </button>
+
             {/* Print Button */}
             <button
               onClick={handlePrint}
@@ -398,6 +437,7 @@ export function PrintRosterModal<T>({
       {/* Printable A4 Container */}
       <div className="w-full overflow-x-auto flex print:block print:overflow-visible">
         <div
+          ref={a4ContainerRef}
           className="a4-container w-fit mx-auto transition-transform duration-150 origin-top flex flex-col items-center gap-6 pb-10"
           style={{
             transform: `scale(${scale})`,

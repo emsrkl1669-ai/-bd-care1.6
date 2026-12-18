@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { 
   Printer, 
@@ -12,6 +12,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  Loader2,
   Info,
   CheckCircle2,
   Layers,
@@ -19,6 +20,8 @@ import {
 } from 'lucide-react';
 import { PatientRecord } from '../types';
 import { formatThaiDate, formatCurrency, formatNationalId, formatPhone } from '../utils/idCard';
+import { exportA4ContainerToPdf } from '../utils/pdf';
+import { useUiFeedback } from './UiFeedback';
 
 interface PrintFormSK04Props {
   patient: PatientRecord;
@@ -31,6 +34,9 @@ export const PrintFormSK04: React.FC<PrintFormSK04Props> = ({ patient, onClose }
   
   // Scale factor for on-screen viewport fit
   const [scale, setScale] = useState<number>(0.75);
+  const [isExportingPdf, setIsExportingPdf] = useState<boolean>(false);
+  const a4ContainerRef = useRef<HTMLDivElement>(null);
+  const { showToast } = useUiFeedback();
 
   // Mark body with printing class so only this modal prints
   useEffect(() => {
@@ -65,6 +71,26 @@ export const PrintFormSK04: React.FC<PrintFormSK04Props> = ({ patient, onClose }
 
   const handlePrint = () => {
     window.print();
+  };
+
+  const handleDownloadPdf = async () => {
+    if (isExportingPdf) return;
+    setIsExportingPdf(true);
+    try {
+      const result = await exportA4ContainerToPdf({
+        containerElement: a4ContainerRef.current,
+        fileName: `SK04_${patient.code || 'patient'}_${patient.fullName || ''}.pdf`,
+        documentTitle: `แบบ สค.04 - ${patient.code} ${patient.fullName}`,
+        orientation: 'portrait',
+      });
+      if (result.ok) {
+        showToast(`ดาวน์โหลดไฟล์ PDF มาตรฐาน (${result.pageCount || 3} หน้า) เรียบร้อยแล้ว`, 'success');
+      } else {
+        showToast(result.error || 'ไม่สามารถสร้างไฟล์ PDF ได้', 'error');
+      }
+    } finally {
+      setIsExportingPdf(false);
+    }
   };
 
   const netIncome = patient.netIncome;
@@ -109,8 +135,18 @@ export const PrintFormSK04: React.FC<PrintFormSK04Props> = ({ patient, onClose }
             </div>
           </div>
 
-          {/* Action Buttons: Print All 3 Pages & Close */}
-          <div className="flex items-center gap-2">
+          {/* Action Buttons: Download Verified PDF, Print All 3 Pages & Close */}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleDownloadPdf}
+              disabled={isExportingPdf}
+              className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white rounded-lg text-xs sm:text-sm font-bold shadow-md transition cursor-pointer"
+              title="บันทึกเป็นไฟล์ .pdf มาตรฐานสากล เปิดได้กับทุกโปรแกรม"
+            >
+              {isExportingPdf ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+              <span>{isExportingPdf ? 'กำลังสร้าง PDF...' : 'ดาวน์โหลด PDF (.pdf)'}</span>
+            </button>
             <button
               onClick={handlePrint}
               className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs sm:text-sm font-bold shadow-md hover:shadow-lg transition cursor-pointer"
@@ -272,7 +308,8 @@ export const PrintFormSK04: React.FC<PrintFormSK04Props> = ({ patient, onClose }
 
       {/* Scaled A4 Container (The Selected Focus Element) */}
       <div className="w-full overflow-x-auto flex print:block print:overflow-visible">
-        <div 
+        <div
+          ref={a4ContainerRef}
           className="w-fit mx-auto flex flex-col items-center gap-6 a4-container transition-all duration-150 origin-top pb-12"
           style={{
             transform: `scale(${scale})`,

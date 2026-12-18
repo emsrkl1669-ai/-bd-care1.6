@@ -16,7 +16,8 @@ import {
   AlertCircle,
   Package,
   Layers,
-  Sparkles
+  Sparkles,
+  Eye
 } from 'lucide-react';
 import { 
   DonationDistributionRecord, 
@@ -32,6 +33,7 @@ import { formatNationalId, formatPhone } from '../utils/idCard';
 import { ThaiDateInput } from './ThaiDateInput';
 import { getNextDonationCode, processFileForUpload } from '../utils/image';
 import { useUiFeedback } from './UiFeedback';
+import { DocumentViewerModal, ViewerDocumentLike } from './DocumentViewerModal';
 
 interface DonationFormModalProps {
   initialRecord: DonationDistributionRecord | null;
@@ -117,6 +119,7 @@ export const DonationFormModal: React.FC<DonationFormModalProps> = ({
   });
 
   const [errorMsg, setErrorMsg] = useState('');
+  const [viewingDoc, setViewingDoc] = useState<ViewerDocumentLike | null>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
   const docInputRef = useRef<HTMLInputElement>(null);
 
@@ -223,8 +226,8 @@ export const DonationFormModal: React.FC<DonationFormModalProps> = ({
           ...prev,
           documents: [...(prev.documents || []), newDoc],
         }));
-      } catch {
-        showToast(`ไม่สามารถอ่านไฟล์ ${file.name} ได้`, 'error');
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : `ไม่สามารถอ่านไฟล์ ${file.name} ได้`, 'error');
       }
     }
 
@@ -1056,13 +1059,24 @@ export const DonationFormModal: React.FC<DonationFormModalProps> = ({
                         <div className="truncate max-w-[180px] font-medium text-slate-800">
                           {d.fileName}
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveDoc(d.id)}
-                          className="text-red-500 hover:text-red-700 p-1 cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setViewingDoc(d)}
+                            className="text-blue-600 hover:text-blue-800 p-1 cursor-pointer"
+                            title="ดู/ดาวน์โหลดไฟล์"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveDoc(d.id)}
+                            className="text-red-500 hover:text-red-700 p-1 cursor-pointer"
+                            title="ลบไฟล์"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -1111,6 +1125,12 @@ export const DonationFormModal: React.FC<DonationFormModalProps> = ({
           </div>
         </form>
       </div>
+
+      <DocumentViewerModal
+        isOpen={Boolean(viewingDoc)}
+        document={viewingDoc}
+        onClose={() => setViewingDoc(null)}
+      />
     </div>
   );
 };

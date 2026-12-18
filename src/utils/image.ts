@@ -1,4 +1,5 @@
 import { generatePatientCode } from './idCard';
+import { parseAndValidatePdfBytes, uint8ArrayToDataUrl } from './pdf';
 
 /**
  * Ensure document / subcollection ID strictly conforms to Firestore rule:
@@ -93,12 +94,33 @@ export interface ProcessedUploadFile {
 
 /**
  * Read a user-selected File into a compressed base64 dataUrl.
- * Compresses images automatically; checks PDF size against Firestore 850KB char ceiling.
+ * Compresses images automatically; validates & normalizes PDF files against ISO 32000-1
+ * and checks PDF size against Firestore 850KB char ceiling.
  */
 export async function processFileForUpload(
   file: File,
   maxDataUrlLength: number = 780000
 ): Promise<ProcessedUploadFile> {
+  const isPdfFile =
+    file.type.toLowerCase().includes('pdf') ||
+    file.name.toLowerCase().endsWith('.pdf');
+
+  if (isPdfFile) {
+    const buffer = await file.arrayBuffer();
+    const rawBytes = new Uint8Array(buffer);
+    const validated = await parseAndValidatePdfBytes(rawBytes);
+    if (!validated.valid) {
+      throw new Error(validated.error || 'ไฟล์ PDF ไม่สมบูรณ์หรืออาจเสียหาย');
+    }
+    const cleanDataUrl = uint8ArrayToDataUrl(validated.bytes, 'application/pdf');
+    return {
+      dataUrl: cleanDataUrl,
+      fileType: 'application/pdf',
+      fileSize: validated.bytes.byteLength,
+      tooLargeForCloud: cleanDataUrl.length > 840000,
+    };
+  }
+
   const rawDataUrl: string = await new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = (ev) => resolve((ev.target?.result as string) || '');
@@ -123,7 +145,7 @@ export async function processFileForUpload(
 
   return {
     dataUrl: rawDataUrl,
-    fileType: file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'application/octet-stream'),
+    fileType: file.type || 'application/octet-stream',
     fileSize: file.size,
     tooLargeForCloud: rawDataUrl.length > 840000,
   };

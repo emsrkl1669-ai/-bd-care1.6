@@ -32,6 +32,7 @@ import { exportFuneralsToCsv } from '../utils/storage';
 import { FuneralFormModal } from './FuneralFormModal';
 import { PrintFuneralForm } from './PrintFuneralForm';
 import { PrintRosterModal } from './PrintRosterModal';
+import { DocumentViewerModal, ViewerDocumentLike } from './DocumentViewerModal';
 
 interface FuneralAssistanceViewProps {
   funerals: FuneralAssistanceRecord[];
@@ -55,6 +56,7 @@ export const FuneralAssistanceView: React.FC<FuneralAssistanceViewProps> = ({
   const [printingRecord, setPrintingRecord] = useState<FuneralAssistanceRecord | null>(null);
   const [isPrintingRoster, setIsPrintingRoster] = useState(false);
   const [viewingDocsRecord, setViewingDocsRecord] = useState<FuneralAssistanceRecord | null>(null);
+  const [viewingSingleDoc, setViewingSingleDoc] = useState<ViewerDocumentLike | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<FuneralAssistanceRecord | null>(null);
 
   // Quick Amount Edit Modal
@@ -704,20 +706,15 @@ export const FuneralAssistanceView: React.FC<FuneralAssistanceViewProps> = ({
                     </div>
 
                     {doc ? (
-                      <div className="flex items-center gap-2">
-                        {doc.fileType.includes('image') ? (
-                          <a
-                            href={doc.dataUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="px-2.5 py-1 bg-white border border-slate-300 hover:bg-slate-100 text-blue-700 rounded-lg text-xs font-bold inline-flex items-center gap-1 shadow-2xs"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                            <span>ดูรูปภาพ</span>
-                          </a>
-                        ) : (
-                          <span className="text-xs text-emerald-700 font-bold">แนบไฟล์แล้ว</span>
-                        )}
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setViewingSingleDoc(doc)}
+                          className="px-2.5 py-1 bg-white border border-slate-300 hover:bg-slate-100 text-blue-700 rounded-lg text-xs font-bold inline-flex items-center gap-1 shadow-2xs cursor-pointer"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>{doc.fileType?.includes('image') ? 'ดูรูปภาพ' : 'เปิด/ดาวน์โหลด'}</span>
+                        </button>
                       </div>
                     ) : (
                       <span className="text-xs text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
@@ -741,6 +738,12 @@ export const FuneralAssistanceView: React.FC<FuneralAssistanceViewProps> = ({
           </div>
         </div>
       )}
+
+      <DocumentViewerModal
+        isOpen={Boolean(viewingSingleDoc)}
+        document={viewingSingleDoc}
+        onClose={() => setViewingSingleDoc(null)}
+      />
 
       {/* MODAL 4: Quick Adjust Assistance Amount Modal */}
       {amountEditRecord && (

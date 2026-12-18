@@ -502,8 +502,8 @@ export const PatientForm: React.FC<PatientFormProps> = ({
         ...prev,
         documents: [...prev.documents.filter((d) => d.category !== category), newDoc],
       }));
-    } catch {
-      showToast(`ไม่สามารถอ่านไฟล์ ${file.name} ได้`, 'error');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : `ไม่สามารถอ่านไฟล์ ${file.name} ได้`, 'error');
     }
     e.target.value = '';
   };

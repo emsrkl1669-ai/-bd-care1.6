@@ -17,7 +17,8 @@ import {
   Phone,
   FileSpreadsheet,
   Layers,
-  Sparkles
+  Sparkles,
+  Eye
 } from 'lucide-react';
 import { 
   FuneralAssistanceRecord, 
@@ -31,6 +32,7 @@ import { formatNationalId, formatPhone, formatThaiDateShort } from '../utils/idC
 import { ThaiDateInput } from './ThaiDateInput';
 import { getNextFuneralCode, processFileForUpload } from '../utils/image';
 import { useUiFeedback } from './UiFeedback';
+import { DocumentViewerModal, ViewerDocumentLike } from './DocumentViewerModal';
 
 interface FuneralFormModalProps {
   initialRecord: FuneralAssistanceRecord | null;
@@ -105,6 +107,7 @@ export const FuneralFormModal: React.FC<FuneralFormModalProps> = ({
   });
 
   const [errorMsg, setErrorMsg] = useState('');
+  const [viewingDoc, setViewingDoc] = useState<ViewerDocumentLike | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [targetCategory, setTargetCategory] = useState<FuneralDocCategory>('deceased_id_card');
 
@@ -149,8 +152,8 @@ export const FuneralFormModal: React.FC<FuneralFormModalProps> = ({
             documents: [...filtered, newDoc],
           };
         });
-      } catch {
-        showToast(`ไม่สามารถอัปโหลดไฟล์ ${file.name} ได้`, 'error');
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : `ไม่สามารถอัปโหลดไฟล์ ${file.name} ได้`, 'error');
       }
     }
 
@@ -683,6 +686,14 @@ export const FuneralFormModal: React.FC<FuneralFormModalProps> = ({
                             <div className="flex items-center gap-1 shrink-0">
                               <button
                                 type="button"
+                                onClick={() => setViewingDoc(attachedDoc)}
+                                className="p-1 text-slate-600 hover:bg-slate-100 rounded cursor-pointer"
+                                title="ดู/ดาวน์โหลดไฟล์"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
                                 onClick={() => {
                                   setTargetCategory(def.category);
                                   fileInputRef.current?.click();
@@ -836,6 +847,12 @@ export const FuneralFormModal: React.FC<FuneralFormModalProps> = ({
           </div>
         </form>
       </div>
+
+      <DocumentViewerModal
+        isOpen={Boolean(viewingDoc)}
+        document={viewingDoc}
+        onClose={() => setViewingDoc(null)}
+      />
     </div>
   );
 };

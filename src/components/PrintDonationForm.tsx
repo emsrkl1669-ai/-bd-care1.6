@@ -1,8 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { DonationDistributionRecord } from '../types';
 import { formatNationalId, formatPhone, formatThaiDate } from '../utils/idCard';
-import { Printer, X, ArrowLeft, ZoomIn, ZoomOut, Minimize2, FileText, CheckCircle2 } from 'lucide-react';
+import { Printer, X, ArrowLeft, ZoomIn, ZoomOut, Minimize2, FileText, CheckCircle2, Download, Loader2 } from 'lucide-react';
+import { exportA4ContainerToPdf } from '../utils/pdf';
+import { useUiFeedback } from './UiFeedback';
 
 interface PrintDonationFormProps {
   record: DonationDistributionRecord;
@@ -12,6 +14,9 @@ interface PrintDonationFormProps {
 export const PrintDonationForm: React.FC<PrintDonationFormProps> = ({ record, onClose }) => {
   const isIndividual = record.recipientType === 'individual';
   const [scale, setScale] = useState<number>(0.8);
+  const [isExportingPdf, setIsExportingPdf] = useState<boolean>(false);
+  const a4ContainerRef = useRef<HTMLDivElement>(null);
+  const { showToast } = useUiFeedback();
 
   useEffect(() => {
     document.body.classList.add('is-printing-sk04');
@@ -44,6 +49,29 @@ export const PrintDonationForm: React.FC<PrintDonationFormProps> = ({ record, on
 
   const handlePrint = () => {
     window.print();
+  };
+
+  const handleDownloadPdf = async () => {
+    if (isExportingPdf) return;
+    setIsExportingPdf(true);
+    try {
+      const recipientLabel = isIndividual
+        ? `${record.individualTitle || ''}${record.individualName || ''}`.trim()
+        : (record.agencyName || '').trim();
+      const result = await exportA4ContainerToPdf({
+        containerElement: a4ContainerRef.current,
+        fileName: `Donation_${record.code || 'form'}_${recipientLabel}.pdf`,
+        documentTitle: `แบบฟอร์ม บจ.01 - ${record.code} ${recipientLabel}`,
+        orientation: 'portrait',
+      });
+      if (result.ok) {
+        showToast('ดาวน์โหลดไฟล์ PDF มาตรฐานเรียบร้อยแล้ว', 'success');
+      } else {
+        showToast(result.error || 'ไม่สามารถสร้างไฟล์ PDF ได้', 'error');
+      }
+    } finally {
+      setIsExportingPdf(false);
+    }
   };
 
   return createPortal(
@@ -107,6 +135,18 @@ export const PrintDonationForm: React.FC<PrintDonationFormProps> = ({ record, on
               </button>
             </div>
 
+            {/* Download Verified PDF Button */}
+            <button
+              type="button"
+              onClick={handleDownloadPdf}
+              disabled={isExportingPdf}
+              className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white rounded-xl text-xs sm:text-sm font-bold shadow-md transition cursor-pointer"
+              title="บันทึกเป็นไฟล์ .pdf มาตรฐานสากล เปิดได้กับทุกโปรแกรม"
+            >
+              {isExportingPdf ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+              <span>{isExportingPdf ? 'กำลังสร้าง PDF...' : 'ดาวน์โหลด PDF (.pdf)'}</span>
+            </button>
+
             {/* Print Button */}
             <button
               onClick={handlePrint}
@@ -130,6 +170,7 @@ export const PrintDonationForm: React.FC<PrintDonationFormProps> = ({ record, on
       {/* Printable A4 Container */}
       <div className="w-full overflow-x-auto flex print:block print:overflow-visible">
         <div
+          ref={a4ContainerRef}
           className="w-fit mx-auto flex flex-col items-center a4-container transition-all duration-150 origin-top pb-10"
           style={{
             transform: `scale(${scale})`,

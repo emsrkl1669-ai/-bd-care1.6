@@ -568,6 +568,16 @@ async function serializeMediaDoc(
     return null;
   }
 
+  const isPdfDoc =
+    kind === 'document' &&
+    (Boolean(media.fileType?.toLowerCase().includes('pdf')) ||
+      Boolean(media.fileName?.toLowerCase().endsWith('.pdf')) ||
+      safeDataUrl.toLowerCase().startsWith('data:application/pdf'));
+
+  if (isPdfDoc && /^data:[^;]*;base64,/i.test(safeDataUrl)) {
+    safeDataUrl = safeDataUrl.replace(/^data:[^;]*;base64,/i, 'data:application/pdf;base64,');
+  }
+
   return stripUndefined({
     id,
     parentId,
@@ -577,7 +587,7 @@ async function serializeMediaDoc(
     category: asOptStr(media.category, 64),
     title: asOptStr(media.title, 200),
     fileName: asOptStr(media.fileName, 255),
-    fileType: asOptStr(media.fileType, 120),
+    fileType: asOptStr(isPdfDoc ? 'application/pdf' : media.fileType, 120),
     dataUrl: safeDataUrl,
     fileSize: typeof media.fileSize === 'number' && Number.isFinite(media.fileSize) ? media.fileSize : undefined,
     caption: asOptStr(media.caption, 500),
