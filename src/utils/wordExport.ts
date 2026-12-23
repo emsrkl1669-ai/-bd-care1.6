@@ -24,6 +24,8 @@ import {
   formatNationalId,
   formatPhone,
   formatThaiDate,
+  getEffectiveStatusDate,
+  getStatusDateLabel,
 } from './idCard';
 import { triggerBlobDownload } from './pdf';
 
@@ -1089,12 +1091,15 @@ export async function buildPatientWordBytes(patient: PatientRecord): Promise<Uin
     province: '-',
   };
 
-  const statusNoticeBanner: Array<Paragraph | Table> = [];
-  if (
+  const effectiveStatusDate = getEffectiveStatusDate(patient);
+  const statusDateLabel = getStatusDateLabel(patient.status);
+  const isArchivedStatus =
     patient.status === 'deceased' ||
     patient.status === 'moved' ||
-    patient.status === 'rejected'
-  ) {
+    patient.status === 'rejected';
+
+  const statusNoticeBanner: Array<Paragraph | Table> = [];
+  if (isArchivedStatus) {
     const noticeFill =
       patient.status === 'deceased'
         ? 'FEE2E2'
@@ -1134,6 +1139,15 @@ export async function buildPatientWordBytes(patient: PatientRecord): Promise<Uin
                         size: 18,
                         color: noticeColor,
                       }),
+                      ...(effectiveStatusDate
+                        ? [
+                            tr(` • ${statusDateLabel}: ${formatThaiDate(effectiveStatusDate)}`, {
+                              bold: true,
+                              size: 17,
+                              color: noticeColor,
+                            }),
+                          ]
+                        : []),
                       ...(patient.statusReason
                         ? [tr(` • เหตุผล: ${patient.statusReason}`, { size: 17, color: noticeColor })]
                         : []),
@@ -1163,7 +1177,10 @@ export async function buildPatientWordBytes(patient: PatientRecord): Promise<Uin
         { label: 'วันที่รับเข้าโครงการ:', value: formatThaiDate(patient.admissionDate) },
         {
           label: 'สถานะ:',
-          value: getPatientStatusLabel(patient.status),
+          value:
+            isArchivedStatus && effectiveStatusDate
+              ? `${getPatientStatusLabel(patient.status)} (${statusDateLabel}: ${formatThaiDate(effectiveStatusDate)})`
+              : getPatientStatusLabel(patient.status),
           boldValue: true,
         },
       ],

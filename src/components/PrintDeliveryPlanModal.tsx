@@ -19,6 +19,7 @@ import {
 import { PatientRecord, AdminUser, DiaperSize } from '../types';
 import { formatCurrency, formatPhone, formatThaiDate } from '../utils/idCard';
 import { exportA4ContainerToPdf } from '../utils/pdf';
+import { exportDeliveryPlanToWord } from '../utils/wordFormsExport';
 import { useUiFeedback } from './UiFeedback';
 
 interface PrintDeliveryPlanModalProps {
@@ -43,6 +44,7 @@ export const PrintDeliveryPlanModal: React.FC<PrintDeliveryPlanModalProps> = ({
   const [scale, setScale] = useState<number>(0.75);
   const [activeTab, setActiveTab] = useState<'all' | number>('all');
   const [isExportingPdf, setIsExportingPdf] = useState<boolean>(false);
+  const [isExportingWord, setIsExportingWord] = useState<boolean>(false);
   const a4ContainerRef = useRef<HTMLDivElement>(null);
   const { showToast } = useUiFeedback();
 
@@ -238,6 +240,27 @@ export const PrintDeliveryPlanModal: React.FC<PrintDeliveryPlanModalProps> = ({
     }
   };
 
+  const handleDownloadWord = async () => {
+    if (isExportingWord) return;
+    setIsExportingWord(true);
+    try {
+      const result = await exportDeliveryPlanToWord({
+        patients,
+        selectedDistrict,
+        currentMonth,
+        riceBagsOverride,
+        riceUnitPrice,
+      });
+      if (result.ok) {
+        showToast(`ดาวน์โหลดไฟล์ Word (.docx) แผนการส่งมอบ (${totalPages} หน้า) เรียบร้อยแล้ว`, 'success');
+      } else {
+        showToast(result.error || 'ไม่สามารถสร้างไฟล์ Word ได้', 'error');
+      }
+    } finally {
+      setIsExportingWord(false);
+    }
+  };
+
   const districtLabel = selectedDistrict === 'all' 
     ? 'ทุกอำเภอ ในจังหวัดสมุทรปราการ' 
     : `อำเภอ${selectedDistrict} จังหวัดสมุทรปราการ`;
@@ -312,6 +335,18 @@ export const PrintDeliveryPlanModal: React.FC<PrintDeliveryPlanModalProps> = ({
             >
               {isExportingPdf ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
               <span>{isExportingPdf ? 'กำลังสร้าง PDF...' : 'ดาวน์โหลด PDF (.pdf)'}</span>
+            </button>
+
+            {/* Download Word Button */}
+            <button
+              type="button"
+              onClick={handleDownloadWord}
+              disabled={isExportingWord}
+              className="flex items-center gap-1.5 px-3.5 py-2 bg-sky-600 hover:bg-sky-700 disabled:opacity-60 text-white rounded-xl text-xs sm:text-sm font-bold transition shadow-md cursor-pointer"
+              title="บันทึกเป็นไฟล์ .docx สำหรับเปิดและแก้ไขใน Microsoft Word โดยคงรูปแบบ A4"
+            >
+              {isExportingWord ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
+              <span>{isExportingWord ? 'กำลังสร้าง Word...' : 'ดาวน์โหลด Word (.docx)'}</span>
             </button>
 
             {/* Print Button */}

@@ -41,10 +41,12 @@ import {
   formatThaiDateShort,
   formatThaiDateCompact,
   sortPatientsByCodeAsc,
+  getStatusDateLabel,
 } from '../utils/idCard';
 import { PrintFormSK04 } from './PrintFormSK04';
 import { PrintHouseQrLabel } from './PrintHouseQrLabel';
 import { PrintRosterModal } from './PrintRosterModal';
+import { ThaiDateInput } from './ThaiDateInput';
 import { useUiFeedback } from './UiFeedback';
 import { parseBackupOrExcelFile } from '../utils/csvPatientImport';
 import { exportBackupJson, exportPatientsToExcel } from '../utils/storage';
@@ -74,7 +76,12 @@ interface PatientListProps {
   funerals?: FuneralAssistanceRecord[];
   donations?: DonationDistributionRecord[];
   onEditPatient: (patient: PatientRecord) => void;
-  onArchivePatient: (patientId: string, newStatus: PatientStatus, reason: string) => void;
+  onArchivePatient: (
+    patientId: string,
+    newStatus: PatientStatus,
+    reason: string,
+    statusDate?: string
+  ) => void;
   onDeletePatient?: (patientId: string) => void;
   onAddNew?: () => void;
   onManualCloudSync?: () => void;
@@ -117,6 +124,9 @@ export const PatientList: React.FC<PatientListProps> = ({
   const [archiveTarget, setArchiveTarget] = useState<PatientRecord | null>(null);
   const [archiveReason, setArchiveReason] = useState('');
   const [archiveStatusType, setArchiveStatusType] = useState<PatientStatus>('deceased');
+  const [archiveStatusDate, setArchiveStatusDate] = useState<string>(() =>
+    new Date().toISOString().slice(0, 10)
+  );
 
   // Filter logic
   const activeOrPending = patients.filter((p) => {
@@ -174,13 +184,29 @@ export const PatientList: React.FC<PatientListProps> = ({
     }
   };
 
+  const openArchiveModal = (patient: PatientRecord) => {
+    setArchiveTarget(patient);
+    setArchiveStatusType('deceased');
+    setArchiveStatusDate(new Date().toISOString().slice(0, 10));
+    setArchiveReason('');
+  };
+
   const handleConfirmArchive = () => {
     if (!archiveTarget) return;
+    if (!archiveStatusDate) {
+      showToast(`กรุณาระบุ${getStatusDateLabel(archiveStatusType)}`, 'warning');
+      return;
+    }
     if (!archiveReason.trim()) {
       showToast('กรุณาระบุเหตุผล เช่น ผู้ป่วยถึงแก่กรรมอย่างสงบ หรือ ย้ายที่อยู่ไปอยู่กับบุตร', 'warning');
       return;
     }
-    onArchivePatient(archiveTarget.id, archiveStatusType, archiveReason.trim());
+    onArchivePatient(
+      archiveTarget.id,
+      archiveStatusType,
+      archiveReason.trim(),
+      archiveStatusDate
+    );
     setArchiveTarget(null);
     setArchiveReason('');
   };
@@ -560,7 +586,7 @@ export const PatientList: React.FC<PatientListProps> = ({
                           </button>
                           <button
                             type="button"
-                            onClick={() => setArchiveTarget(patient)}
+                            onClick={() => openArchiveModal(patient)}
                             className="p-1.5 text-amber-700 hover:bg-amber-50 rounded-md transition cursor-pointer"
                             title="ย้ายสถานะ / ปิดเคสเข้าคลังประวัติ"
                           >
@@ -748,7 +774,7 @@ export const PatientList: React.FC<PatientListProps> = ({
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
-                        onClick={() => setArchiveTarget(patient)}
+                        onClick={() => openArchiveModal(patient)}
                         className="px-2 py-1 text-[10px] text-slate-500 hover:text-amber-800 hover:bg-amber-50 rounded"
                       >
                         ย้ายสถานะ
@@ -881,13 +907,33 @@ export const PatientList: React.FC<PatientListProps> = ({
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  {getStatusDateLabel(archiveStatusType)} (วัน เดือน พ.ศ.) *
+                </label>
+                <ThaiDateInput
+                  id="archive-status-date"
+                  required
+                  value={archiveStatusDate}
+                  onChange={setArchiveStatusDate}
+                  minYearBE={2480}
+                  maxYearBE={new Date().getFullYear() + 543 + 10}
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
                   สาเหตุและรายละเอียด *
                 </label>
                 <textarea
                   rows={2}
                   value={archiveReason}
                   onChange={(e) => setArchiveReason(e.target.value)}
-                  placeholder="ระบุสาเหตุการย้ายสถานะ/ปิดเคส..."
+                  placeholder={
+                    archiveStatusType === 'deceased'
+                      ? 'เช่น ผู้ป่วยถึงแก่กรรมอย่างสงบที่โรงพยาบาล...'
+                      : archiveStatusType === 'moved'
+                      ? 'เช่น ย้ายที่อยู่ไปพักอาศัยกับบุตรที่ต่างจังหวัด...'
+                      : 'ระบุสาเหตุที่ไม่ผ่านโครงการ...'
+                  }
                   className="w-full text-xs px-3 py-2 bg-white border border-slate-300 rounded-lg"
                 />
               </div>

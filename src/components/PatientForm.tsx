@@ -32,7 +32,16 @@ import {
   SAMUT_PRAKAN_DISTRICTS, 
   DISABILITY_TYPES 
 } from '../types';
-import { formatNationalId, calculateAgeFromBirthDate, formatCurrency, formatThaiDate, formatThaiDateShort, generatePatientCode } from '../utils/idCard';
+import {
+  formatNationalId,
+  calculateAgeFromBirthDate,
+  formatCurrency,
+  formatThaiDate,
+  formatThaiDateShort,
+  generatePatientCode,
+  getEffectiveStatusDate,
+  getStatusDateLabel,
+} from '../utils/idCard';
 import { generateQrCodeDataUrl, makeGoogleMapsUrl } from '../utils/qrcode';
 import { calculateVulnerabilityAssessment, DimensionScores } from '../utils/assessment';
 import { ThaiDateInput } from './ThaiDateInput';
@@ -516,8 +525,44 @@ export const PatientForm: React.FC<PatientFormProps> = ({
       return;
     }
 
-    const updated = {
+    const isArchivedStatus = ['deceased', 'moved', 'rejected'].includes(formData.status);
+    const effectiveStatusDate =
+      isArchivedStatus
+        ? (formData.statusDate || todayStr)
+        : '';
+
+    const nextHistory = [...(formData.statusHistory || [])];
+    if (
+      initialPatient &&
+      (initialPatient.status !== formData.status ||
+        (isArchivedStatus &&
+          getEffectiveStatusDate(initialPatient) !== effectiveStatusDate))
+    ) {
+      nextHistory.push({
+        previousStatus: initialPatient.status,
+        newStatus: formData.status,
+        changeDate: effectiveStatusDate || todayStr,
+        reason:
+          (formData.statusReason || '').trim() ||
+          `เปลี่ยนสถานะเป็น ${
+            formData.status === 'deceased'
+              ? 'ถึงแก่กรรม'
+              : formData.status === 'moved'
+              ? 'ย้ายที่อยู่'
+              : formData.status === 'rejected'
+              ? 'ไม่ผ่านโครงการ'
+              : formData.status === 'pending'
+              ? 'รอพิจารณา'
+              : 'อยู่ในโครงการ'
+          }`,
+        officerName: currentAdmin.name,
+      });
+    }
+
+    const updated: PatientRecord = {
       ...formData,
+      statusDate: isArchivedStatus ? effectiveStatusDate : (formData.status === 'active' ? '' : formData.statusDate),
+      ...(nextHistory.length > 0 ? { statusHistory: nextHistory } : {}),
       updatedAt: new Date().toISOString(),
     };
     onSave(updated);
@@ -639,7 +684,19 @@ export const PatientForm: React.FC<PatientFormProps> = ({
               </label>
               <select
                 value={formData.status}
-                onChange={(e) => setFormData({ ...formData, status: e.target.value as any })}
+                onChange={(e) => {
+                  const nextStatus = e.target.value as PatientRecord['status'];
+                  const needsDate = ['deceased', 'moved', 'rejected'].includes(nextStatus);
+                  setFormData((prev) => ({
+                    ...prev,
+                    status: nextStatus,
+                    statusDate: needsDate
+                      ? prev.statusDate || getEffectiveStatusDate(prev) || todayStr
+                      : nextStatus === 'active'
+                      ? ''
+                      : prev.statusDate,
+                  }));
+                }}
                 className="w-full max-w-full text-xs px-2.5 py-2 bg-slate-50 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none font-medium truncate shadow-xs cursor-pointer"
               >
                 <option value="active">อยู่ในโครงการ (Active)</option>
@@ -680,6 +737,51 @@ export const PatientForm: React.FC<PatientFormProps> = ({
                 * BDC - {formData.admissionDate ? String(parseInt(formData.admissionDate.split('-')[0], 10) + 543).slice(-2) : '68'}-001 (ตาม พ.ศ.)
               </div>
             </div>
+
+            {/* Status Change Date & Reason (shown for Deceased / Moved / Rejected) */}
+            {['deceased', 'moved', 'rejected'].includes(formData.status) && (
+              <div
+                className={`md:col-span-12 rounded-xl border p-3 grid grid-cols-1 md:grid-cols-12 gap-3 items-start ${
+                  formData.status === 'deceased'
+                    ? 'bg-red-50/70 border-red-200'
+                    : formData.status === 'moved'
+                    ? 'bg-amber-50/70 border-amber-200'
+                    : 'bg-slate-50 border-slate-300'
+                }`}
+              >
+                <div className="md:col-span-5 min-w-0">
+                  <label className="block text-xs font-bold text-slate-800 mb-1">
+                    {getStatusDateLabel(formData.status)} (วัน เดือน พ.ศ.) *
+                  </label>
+                  <ThaiDateInput
+                    id="patient-status-date"
+                    required
+                    value={formData.statusDate || getEffectiveStatusDate(formData)}
+                    onChange={(val) => setFormData((prev) => ({ ...prev, statusDate: val }))}
+                    minYearBE={2480}
+                    maxYearBE={new Date().getFullYear() + 543 + 10}
+                  />
+                </div>
+                <div className="md:col-span-7 min-w-0">
+                  <label className="block text-xs font-bold text-slate-800 mb-1">
+                    เหตุผล / รายละเอียดการเปลี่ยนสถานะ
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.statusReason || ''}
+                    onChange={(e) => setFormData((prev) => ({ ...prev, statusReason: e.target.value }))}
+                    placeholder={
+                      formData.status === 'deceased'
+                        ? 'เช่น เสียชีวิตอย่างสงบที่โรงพยาบาล...'
+                        : formData.status === 'moved'
+                        ? 'เช่น ย้ายที่อยู่ไปพักกับบุตร...'
+                        : 'ระบุเหตุผลที่ไม่ผ่านโครงการ...'
+                    }
+                    className="w-full text-xs px-3 py-2 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+            )}
 
             {/* National ID 13 digits */}
             <div className="md:col-span-6 min-w-0">

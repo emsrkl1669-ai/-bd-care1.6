@@ -69,6 +69,7 @@ export interface PatientRecord {
   code: string; // e.g. BDC-68-001
   admissionDate: string; // YYYY-MM-DD
   status: PatientStatus;
+  statusDate?: string; // YYYY-MM-DD (วันที่เปลี่ยนสถานะ เช่น วันเสียชีวิต วันที่ย้ายที่อยู่)
   statusReason?: string;
   statusHistory?: StatusHistoryLog[];
   

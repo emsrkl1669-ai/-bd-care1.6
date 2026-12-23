@@ -19,7 +19,15 @@ import {
   FileCheck
 } from 'lucide-react';
 import { PatientRecord } from '../types';
-import { formatThaiDate, formatCurrency, formatNationalId, formatPhone } from '../utils/idCard';
+import {
+  formatThaiDate,
+  formatThaiDateShort,
+  formatCurrency,
+  formatNationalId,
+  formatPhone,
+  getEffectiveStatusDate,
+  getStatusDateLabel,
+} from '../utils/idCard';
 import { exportA4ContainerToPdf } from '../utils/pdf';
 import { exportPatientToWord } from '../utils/wordExport';
 import { useUiFeedback } from './UiFeedback';
@@ -119,6 +127,10 @@ export const PrintFormSK04: React.FC<PrintFormSK04Props> = ({ patient, onClose }
     if (patient.status === 'rejected') return 'ไม่ผ่านโครงการ';
     return null;
   }, [patient.status]);
+
+  const effectiveStatusDate = useMemo(() => getEffectiveStatusDate(patient), [patient]);
+  const statusDateLabel = useMemo(() => getStatusDateLabel(patient.status), [patient.status]);
+  const isArchivedStatus = ['deceased', 'moved', 'rejected'].includes(patient.status);
 
   return createPortal(
     <div className="a4-print-modal sk04-print-modal fixed inset-0 z-50 overflow-y-auto bg-slate-900/85 backdrop-blur-xs flex flex-col items-center p-2 sm:p-4">
@@ -375,7 +387,12 @@ export const PrintFormSK04: React.FC<PrintFormSK04Props> = ({ patient, onClose }
                 }`}
                 style={{ letterSpacing: '0.2em' }}
               >
-                {watermarkText}
+                <div>{watermarkText}</div>
+                {effectiveStatusDate && (
+                  <div className="text-2xl sm:text-3xl font-bold tracking-normal mt-1">
+                    {formatThaiDateShort(effectiveStatusDate)}
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -420,21 +437,65 @@ export const PrintFormSK04: React.FC<PrintFormSK04Props> = ({ patient, onClose }
 
             {/* Section 1: Personal Data */}
             <div className="space-y-1 mb-2 text-[11.5px]">
-              <div className="flex items-baseline justify-between">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <div>
                   <span className="font-bold">วันที่รับเข้าโครงการ:</span>{' '}
                   <span>{formatThaiDate(patient.admissionDate)}</span>
                 </div>
                 <div>
                   <span className="font-bold">สถานะ:</span>{' '}
-                  <span className="font-semibold">
+                  <span
+                    className={`font-bold ${
+                      patient.status === 'deceased'
+                        ? 'text-red-700'
+                        : patient.status === 'moved'
+                        ? 'text-amber-800'
+                        : patient.status === 'rejected'
+                        ? 'text-slate-700'
+                        : 'text-slate-900'
+                    }`}
+                  >
                     {patient.status === 'active' ? 'อยู่ในโครงการ' :
                      patient.status === 'pending' ? 'รอพิจารณา' :
                      patient.status === 'deceased' ? 'ถึงแก่กรรม' :
                      patient.status === 'moved' ? 'ย้ายที่อยู่' : 'ไม่ผ่านโครงการ'}
                   </span>
+                  {isArchivedStatus && effectiveStatusDate && (
+                    <span className="ml-1.5 text-[11px] font-semibold text-slate-800">
+                      ({statusDateLabel}: {formatThaiDate(effectiveStatusDate)})
+                    </span>
+                  )}
                 </div>
               </div>
+
+              {isArchivedStatus && (effectiveStatusDate || patient.statusReason) && (
+                <div
+                  className={`rounded border px-2.5 py-1 text-[10.5px] leading-snug ${
+                    patient.status === 'deceased'
+                      ? 'bg-red-50 border-red-300 text-red-900'
+                      : patient.status === 'moved'
+                      ? 'bg-amber-50 border-amber-300 text-amber-900'
+                      : 'bg-slate-100 border-slate-300 text-slate-800'
+                  }`}
+                >
+                  <span className="font-bold">
+                    สถานะทะเบียนประวัติ:{' '}
+                    {patient.status === 'deceased'
+                      ? 'ถึงแก่กรรม'
+                      : patient.status === 'moved'
+                      ? 'ย้ายที่อยู่'
+                      : 'ไม่ผ่านโครงการ'}
+                  </span>
+                  {effectiveStatusDate && (
+                    <span>
+                      {' '}• <strong>{statusDateLabel}:</strong> {formatThaiDate(effectiveStatusDate)}
+                    </span>
+                  )}
+                  {patient.statusReason && (
+                    <span> • รายละเอียด: {patient.statusReason}</span>
+                  )}
+                </div>
+              )}
 
               <div className="grid grid-cols-12 gap-1.5">
                 <div className="col-span-6">
@@ -751,7 +812,12 @@ export const PrintFormSK04: React.FC<PrintFormSK04Props> = ({ patient, onClose }
                 }`}
                 style={{ letterSpacing: '0.2em' }}
               >
-                {watermarkText}
+                <div>{watermarkText}</div>
+                {effectiveStatusDate && (
+                  <div className="text-2xl sm:text-3xl font-bold tracking-normal mt-1">
+                    {formatThaiDateShort(effectiveStatusDate)}
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -932,7 +998,12 @@ export const PrintFormSK04: React.FC<PrintFormSK04Props> = ({ patient, onClose }
                 }`}
                 style={{ letterSpacing: '0.2em' }}
               >
-                {watermarkText}
+                <div>{watermarkText}</div>
+                {effectiveStatusDate && (
+                  <div className="text-2xl sm:text-3xl font-bold tracking-normal mt-1">
+                    {formatThaiDateShort(effectiveStatusDate)}
+                  </div>
+                )}
               </div>
             </div>
           )}

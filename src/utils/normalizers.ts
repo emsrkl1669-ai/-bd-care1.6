@@ -201,6 +201,7 @@ export function normalizePatientRecord(
   const rawSpecialNeeds = medical.specialNeeds ?? rest.specialNeeds;
   const rawStatusHistory = profile.statusHistory ?? rest.statusHistory;
   const rawStatusReason = profile.statusReason ?? rest.statusReason;
+  const rawStatusDate = profile.statusDate ?? rest.statusDate;
   const locAccRaw = location.locationAccuracy ?? rest.locationAccuracy;
 
   const rawDeliveries = overrideDeliveries ?? rest.deliveries;
@@ -230,6 +231,7 @@ export function normalizePatientRecord(
     code: String(rest.code || ''),
     admissionDate: String(profile.admissionDate ?? rest.admissionDate ?? ''),
     status: normalizePatientStatus(rest.status),
+    ...(rawStatusDate !== undefined ? { statusDate: String(rawStatusDate || '') } : {}),
     ...(rawStatusReason !== undefined ? { statusReason: String(rawStatusReason || '') } : {}),
     ...(safeStatusHistory !== undefined ? { statusHistory: safeStatusHistory } : {}),
     nationalId: String(profile.nationalId ?? rest.nationalId ?? ''),
@@ -562,6 +564,11 @@ export function mergePatientRecordsForUpdate(
       }),
       ...(incoming.dimensionScores || {}),
     },
+    ...(incoming.statusDate !== undefined
+      ? { statusDate: incoming.statusDate }
+      : existingNormalized.statusDate !== undefined
+      ? { statusDate: existingNormalized.statusDate }
+      : {}),
     ...(mergedHistory ? { statusHistory: mergedHistory } : {}),
   });
 }

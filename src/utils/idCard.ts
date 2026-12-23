@@ -309,3 +309,68 @@ export function sortPatientsByCodeAsc<
   });
 }
 
+export function getPatientStatusThaiLabel(status?: string): string {
+  switch (status) {
+    case 'active':
+      return 'อยู่ในโครงการ';
+    case 'pending':
+      return 'รอพิจารณา';
+    case 'deceased':
+      return 'ถึงแก่กรรม';
+    case 'moved':
+      return 'ย้ายที่อยู่';
+    case 'rejected':
+      return 'ไม่ผ่านโครงการ';
+    default:
+      return '-';
+  }
+}
+
+export function getStatusDateLabel(status?: string): string {
+  switch (status) {
+    case 'deceased':
+      return 'วันที่เสียชีวิต';
+    case 'moved':
+      return 'วันที่ย้ายที่อยู่';
+    case 'rejected':
+      return 'วันที่ไม่ผ่านโครงการ';
+    case 'pending':
+      return 'วันที่รอพิจารณา';
+    default:
+      return 'วันที่เปลี่ยนสถานะ';
+  }
+}
+
+/**
+ * Returns the effective status change date (YYYY-MM-DD) for a patient,
+ * falling back to the latest matching statusHistory entry for legacy records.
+ */
+export function getEffectiveStatusDate(patient?: {
+  status?: string;
+  statusDate?: string;
+  statusHistory?: Array<{ newStatus?: string; changeDate?: string }>;
+}): string {
+  if (!patient) return '';
+  if (typeof patient.statusDate === 'string' && patient.statusDate.trim()) {
+    return patient.statusDate.trim();
+  }
+  const history = Array.isArray(patient.statusHistory) ? patient.statusHistory : [];
+  for (let i = history.length - 1; i >= 0; i--) {
+    const entry = history[i];
+    if (
+      entry &&
+      entry.newStatus === patient.status &&
+      typeof entry.changeDate === 'string' &&
+      entry.changeDate.trim()
+    ) {
+      return entry.changeDate.trim();
+    }
+  }
+  for (let i = history.length - 1; i >= 0; i--) {
+    const entry = history[i];
+    if (entry && typeof entry.changeDate === 'string' && entry.changeDate.trim()) {
+      return entry.changeDate.trim();
+    }
+  }
+  return '';
+}

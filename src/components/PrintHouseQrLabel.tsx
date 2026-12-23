@@ -19,6 +19,7 @@ import {
 import { PatientRecord } from '../types';
 import { formatPhone, formatThaiDate } from '../utils/idCard';
 import { exportA4ContainerToPdf } from '../utils/pdf';
+import { exportHouseQrLabelToWord } from '../utils/wordFormsExport';
 import { useUiFeedback } from './UiFeedback';
 
 interface PrintHouseQrLabelProps {
@@ -29,6 +30,7 @@ interface PrintHouseQrLabelProps {
 export const PrintHouseQrLabel: React.FC<PrintHouseQrLabelProps> = ({ patient, onClose }) => {
   const [scale, setScale] = useState<number>(0.8);
   const [isExportingPdf, setIsExportingPdf] = useState<boolean>(false);
+  const [isExportingWord, setIsExportingWord] = useState<boolean>(false);
   const a4ContainerRef = useRef<HTMLDivElement>(null);
   const { showToast } = useUiFeedback();
 
@@ -82,6 +84,21 @@ export const PrintHouseQrLabel: React.FC<PrintHouseQrLabelProps> = ({ patient, o
       }
     } finally {
       setIsExportingPdf(false);
+    }
+  };
+
+  const handleDownloadWord = async () => {
+    if (isExportingWord) return;
+    setIsExportingWord(true);
+    try {
+      const result = await exportHouseQrLabelToWord(patient);
+      if (result.ok) {
+        showToast('ดาวน์โหลดไฟล์ Word (.docx) ป้ายพิกัด QR เรียบร้อยแล้ว', 'success');
+      } else {
+        showToast(result.error || 'ไม่สามารถสร้างไฟล์ Word ได้', 'error');
+      }
+    } finally {
+      setIsExportingWord(false);
     }
   };
 
@@ -153,6 +170,16 @@ export const PrintHouseQrLabel: React.FC<PrintHouseQrLabelProps> = ({ patient, o
             >
               {isExportingPdf ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
               <span>{isExportingPdf ? 'กำลังสร้าง PDF...' : 'ดาวน์โหลด PDF (.pdf)'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleDownloadWord}
+              disabled={isExportingWord}
+              className="flex items-center gap-1.5 px-3.5 py-2 bg-sky-600 hover:bg-sky-700 disabled:opacity-60 text-white rounded-xl text-xs sm:text-sm font-bold shadow-md transition cursor-pointer"
+              title="บันทึกเป็นไฟล์ .docx สำหรับเปิดและแก้ไขใน Microsoft Word โดยคงรูปแบบ A4"
+            >
+              {isExportingWord ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
+              <span>{isExportingWord ? 'กำลังสร้าง Word...' : 'ดาวน์โหลด Word (.docx)'}</span>
             </button>
             <button
               onClick={handlePrint}

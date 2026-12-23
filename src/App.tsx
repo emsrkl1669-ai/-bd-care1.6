@@ -1308,21 +1308,32 @@ function AppContent() {
     showToast(`บันทึกข้อมูล ${normalized.title}${normalized.fullName} เรียบร้อยแล้ว`, 'success');
   };
 
-  // Archive a patient (change status to deceased/moved/rejected with recorded reason)
+  // Archive a patient (change status to deceased/moved/rejected with recorded reason & status date)
   const handleArchivePatient = (
     patientId: string,
     newStatus: PatientStatus,
-    reason: string
+    reason: string,
+    statusDate?: string
   ) => {
     const nowIso = new Date().toISOString();
     const todayStr = nowIso.slice(0, 10);
+    const effectiveDate = (statusDate || '').trim() || todayStr;
     const existing = patientsRef.current.find((p) => p.id === patientId);
     if (!existing) return;
+
+    const dateLabel =
+      newStatus === 'deceased'
+        ? 'วันที่เสียชีวิต'
+        : newStatus === 'moved'
+        ? 'วันที่ย้ายที่อยู่'
+        : newStatus === 'rejected'
+        ? 'วันที่ไม่ผ่านโครงการ'
+        : 'วันที่เปลี่ยนสถานะ';
 
     const historyEntry: StatusHistoryLog = {
       previousStatus: existing.status,
       newStatus,
-      changeDate: todayStr,
+      changeDate: effectiveDate,
       reason,
       officerName: currentAdmin.name,
     };
@@ -1332,7 +1343,8 @@ function AppContent() {
       ...existing,
       id: safeId,
       status: newStatus,
-      statusReason: `${reason} (บันทึกโดย ${currentAdmin.name} ณ ${formatThaiDate(todayStr)})`,
+      statusDate: effectiveDate,
+      statusReason: `${reason} (${dateLabel}: ${formatThaiDate(effectiveDate)} • บันทึกโดย ${currentAdmin.name} ณ ${formatThaiDate(todayStr)})`,
       statusHistory: [...(existing.statusHistory || []), historyEntry],
       updatedAt: nowIso,
     };
@@ -1384,6 +1396,7 @@ function AppContent() {
       ...existing,
       id: safeId,
       status: 'active',
+      statusDate: '',
       statusReason: `กู้คืนสถานะกลับเข้าสู่โครงการโดย ${currentAdmin.name} ณ ${formatThaiDate(todayStr)}`,
       statusHistory: [...(existing.statusHistory || []), historyEntry],
       updatedAt: nowIso,

@@ -381,6 +381,7 @@ function serializePatientParent(
     mobilityLevel: normalizeMobility(patient.mobilityLevel),
     profile: {
       admissionDate: (patient.admissionDate || nowIso.slice(0, 10)).slice(0, 32),
+      statusDate: asOptStr(patient.statusDate, 32),
       statusReason: asOptStr(patient.statusReason, 1000),
       statusHistory: safeStatusHistory,
       nationalId: (patient.nationalId || '').slice(0, 30),

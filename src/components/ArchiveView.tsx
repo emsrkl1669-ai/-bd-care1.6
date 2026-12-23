@@ -18,6 +18,8 @@ import {
   formatThaiDate,
   formatThaiDateShort,
   sortPatientsByCodeAsc,
+  getEffectiveStatusDate,
+  getStatusDateLabel,
 } from '../utils/idCard';
 import { PrintFormSK04 } from './PrintFormSK04';
 import { PrintRosterModal } from './PrintRosterModal';
@@ -169,6 +171,19 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
                   <span className="text-xs text-slate-400">
                     รับเข้าโครงการเมื่อ: {formatThaiDate(patient.admissionDate)}
                   </span>
+                  {getEffectiveStatusDate(patient) && (
+                    <span
+                      className={`text-[11px] font-bold px-2 py-0.5 rounded-md border ${
+                        patient.status === 'deceased'
+                          ? 'bg-red-50 text-red-700 border-red-200'
+                          : patient.status === 'moved'
+                          ? 'bg-amber-50 text-amber-800 border-amber-200'
+                          : 'bg-slate-100 text-slate-700 border-slate-300'
+                      }`}
+                    >
+                      {getStatusDateLabel(patient.status)}: {formatThaiDate(getEffectiveStatusDate(patient))}
+                    </span>
+                  )}
                 </div>
 
                 <h3 className="font-bold text-base text-slate-900">
@@ -312,12 +327,19 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
               width: 'w-28',
               align: 'center',
               render: (p) => (
-                <span className={`text-[9.5px] font-semibold px-2 py-0.5 rounded-full ${
-                  p.status === 'deceased' ? 'bg-slate-200 text-slate-800' :
-                  p.status === 'moved' ? 'bg-blue-100 text-blue-800' : 'bg-red-100 text-red-800'
-                }`}>
-                  {p.status === 'deceased' ? 'ถึงแก่กรรม' : p.status === 'moved' ? 'ย้ายที่อยู่' : 'ไม่ผ่านโครงการ'}
-                </span>
+                <div className="space-y-0.5">
+                  <span className={`inline-block text-[9.5px] font-semibold px-2 py-0.5 rounded-full ${
+                    p.status === 'deceased' ? 'bg-slate-200 text-slate-800' :
+                    p.status === 'moved' ? 'bg-blue-100 text-blue-800' : 'bg-red-100 text-red-800'
+                  }`}>
+                    {p.status === 'deceased' ? 'ถึงแก่กรรม' : p.status === 'moved' ? 'ย้ายที่อยู่' : 'ไม่ผ่านโครงการ'}
+                  </span>
+                  {getEffectiveStatusDate(p) && (
+                    <div className="text-[8.5px] font-semibold text-slate-700 font-mono">
+                      {formatThaiDateShort(getEffectiveStatusDate(p))}
+                    </div>
+                  )}
+                </div>
               ),
             },
             {
